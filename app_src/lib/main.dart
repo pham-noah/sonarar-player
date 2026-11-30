@@ -3019,6 +3019,7 @@ class _HomeShellState extends State<HomeShell>
         contextEnabled: widget.state.contextEnabled,
         onShuffleAll: _shuffleEverything,
         onOpenPlaces: _openPlacesPage,
+        onAddMusic: _openMusicFolder,
       ));
   /// The library tab, wired. `_tabContent` is the routing; this is the wiring.
   Widget _libraryTab(Skin skin) => LibraryScreen(view: LibraryScreenView(

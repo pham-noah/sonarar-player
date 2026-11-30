@@ -1053,6 +1053,8 @@
   "homeAllMusic": "全部音乐",
   "homeSetPlace": "设置地点",
   "homeStartHere": "从这里开始",
+  "homeNoMusic": "还没有音乐",
+  "homeAddMusic": "添加音乐",
   "homeShuffleEverything": "全部随机播放",
   "playerPlayAction": "播放",
   "playerPauseAction": "暂停",

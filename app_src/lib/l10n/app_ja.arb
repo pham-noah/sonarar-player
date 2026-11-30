@@ -1053,6 +1053,8 @@
   "homeAllMusic": "すべての曲",
   "homeSetPlace": "場所を設定",
   "homeStartHere": "ここから始める",
+  "homeNoMusic": "音楽はまだありません",
+  "homeAddMusic": "音楽を追加",
   "homeShuffleEverything": "すべてシャッフル",
   "playerPlayAction": "再生",
   "playerPauseAction": "一時停止",

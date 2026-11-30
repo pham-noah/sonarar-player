@@ -65,6 +65,7 @@ class HomeView {
     this.recent = const [],
     this.onShuffleAll,
     this.onOpenPlaces,
+    this.onAddMusic,
   });
 
 
@@ -85,6 +86,10 @@ class HomeView {
   /// Where the NOW row sends somebody who has not set a place. Without it the
   /// row can only report the absence.
   final VoidCallback? onOpenPlaces;
+
+  /// Opens the folder the library is read from. Home is where a new install
+  /// lands, and a page that never mentions music cannot be the front door.
+  final VoidCallback? onAddMusic;
 
   final String? band;
 
@@ -308,7 +313,10 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
 
-          if (view.onPlayNowMix != null) ...[
+          // Nothing to play is not a mix. The button went on offering one on
+          // a phone whose library had not been found yet.
+          if (view.onPlayNowMix != null &&
+              (view.allTracks.isNotEmpty || view.recent.isNotEmpty)) ...[
             const SizedBox(height: 12),
             GestureDetector(
               onTap: view.onPlayNowMix,
@@ -336,6 +344,10 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ),
+          ],
+          if (view.allTracks.isEmpty && view.recent.isEmpty) ...[
+            const SizedBox(height: 12),
+            _firstRunCard(context),
           ],
           const SizedBox(height: 24),
         ],
@@ -744,6 +756,50 @@ class HomeScreen extends StatelessWidget {
 
   // 104px cover + 6px gap + two 16px lines. The floor raised the lines and a
   // fixed 150 clipped them by 6px; the height now comes from what is in the tile.
+  /// The state Home never had: a library with nothing in it.
+  ///
+  /// Everything else on this page is derived from what has been played, so an
+  /// install that has not been pointed at a folder had a greeting, three tiles
+  /// reporting absence, and a void — with the one thing worth doing nowhere on
+  /// screen.
+  Widget _firstRunCard(BuildContext context) {
+    final l10n = l10nOf(context);
+    final skin = view.skin;
+    final act = view.onAddMusic;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(
+        border: Border.all(color: skin.accent.withValues(alpha: 0.7), width: 1),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.library_music_outlined, color: skin.accent, size: 26),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              l10n.homeNoMusic,
+              style: Type.caps(context, color: skin.textPrimary),
+            ),
+          ),
+          if (act != null)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: act,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                color: skin.accent,
+                child: Text(
+                  l10n.homeAddMusic,
+                  style: Type.caps(context, color: skin.onAccent),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _coverRail(BuildContext context, List<Track> tracks) => SizedBox(
         height: 104 + 6 + 2 * 26 + 4,
         child: ListView.separated(

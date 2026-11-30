@@ -1053,6 +1053,8 @@
   "homeAllMusic": "TẤT CẢ NHẠC",
   "homeSetPlace": "ĐẶT VỊ TRÍ",
   "homeStartHere": "BẮT ĐẦU TỪ ĐÂY",
+  "homeNoMusic": "CHƯA CÓ NHẠC",
+  "homeAddMusic": "THÊM NHẠC",
   "homeShuffleEverything": "TRỘN TẤT CẢ",
   "playerPlayAction": "Phát",
   "playerPauseAction": "Tạm dừng",

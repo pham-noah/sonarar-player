@@ -1053,6 +1053,8 @@
   "homeAllMusic": "KAIKKI MUSIIKKI",
   "homeSetPlace": "ASETA PAIKKA",
   "homeStartHere": "ALOITA TÄSTÄ",
+  "homeNoMusic": "EI MUSIIKKIA VIELÄ",
+  "homeAddMusic": "LISÄÄ MUSIIKKIA",
   "homeShuffleEverything": "SEKOITA KAIKKI",
   "playerPlayAction": "Toista",
   "playerPauseAction": "Keskeytä",

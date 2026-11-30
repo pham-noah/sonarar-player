@@ -16,6 +16,7 @@ import 'package:sonarar/library/track.dart';
 import 'package:sonarar/main.dart';
 import 'package:sonarar/player/queue.dart';
 import 'package:sonarar/screens/library_screen.dart';
+import 'package:sonarar/screens/home_screen.dart';
 import 'package:sonarar/screens/mini_player.dart';
 import 'package:sonarar/screens/player_screen.dart';
 import 'package:sonarar/screens/settings_screen.dart';
@@ -342,6 +343,59 @@ void main() {
       await expectLater(
         find.byType(Scaffold),
         matchesGoldenFile(_shot('library_search', size)),
+      );
+    });
+
+    testWidgets('home first run $w', (tester) async {
+      final s = _state();
+      final many = [
+        for (var i = 0; i < 400; i++)
+          Track(
+            id: 'h$i',
+            title: 'Track $i',
+            artist: 'Artist ${i % 9}',
+            album: 'Album',
+            duration: const Duration(seconds: 200),
+            file: 'h$i.m4a',
+            cover: '',
+            gainDb: 0,
+          ),
+      ];
+      await _shootWidget(
+        tester,
+        'home_first_run',
+        size,
+        HomeScreen(
+          view: HomeView(
+            skin: s.skin,
+            band: 'evening',
+            greeting: 'Good night',
+            allTracks: many,
+            recent: const [],
+            onPlay: (_) {},
+            onShuffleAll: () {},
+          ),
+        ),
+        state: s,
+      );
+    });
+
+    testWidgets('home nothing found $w', (tester) async {
+      final s = _state();
+      await _shootWidget(
+        tester,
+        'home_nothing_found',
+        size,
+        HomeScreen(
+          view: HomeView(
+            skin: s.skin,
+            band: 'evening',
+            greeting: 'Good night',
+            onPlay: (_) {},
+            onAddMusic: () {},
+          ),
+        ),
+        state: s,
       );
     });
 

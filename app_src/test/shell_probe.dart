@@ -43,6 +43,12 @@ class HomeShellStateProbe {
         return d.debugClosePlayer();
       case 'debugSavePrefsNow':
         return d.debugSavePrefsNow();
+      case 'debugFrameBuilds':
+        return d.debugFrameBuilds;
+      case 'debugContentBuilds':
+        return d.debugContentBuilds;
+      case 'debugPlayerPing':
+        return d.debugPlayerPing();
       default:
         throw ArgumentError('unknown shell member: $member');
     }

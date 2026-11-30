@@ -28,7 +28,9 @@ void main() {
   final continuation = _fixture('playlist_continuation.json');
 
   final pageData = jsonDecode(
-    RegExp(r'var ytInitialData = (.*?);\n</script>', dotAll: true)
+    // `\s*` and not `\n`: the fixture is saved by the browser with CRLF line
+    // endings on Windows, and a bare newline in the pattern never matched it.
+    RegExp(r'var ytInitialData = (.*?);\s*</script>', dotAll: true)
         .firstMatch(page)!
         .group(1)!,
   ) as Map<String, dynamic>;

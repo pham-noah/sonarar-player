@@ -37,17 +37,25 @@ void main() {
     return src.substring(open, i + 1);
   }
 
-  test('the play/pause handler pings the route', () {
+  test('the play/pause handler pings the route — without rebuilding the shell', () {
     // The transport used to live in _togglePlay and had to call _shellChanged
     // itself. It lives in PlayerController now, and the shell hears it through
     // _onPlayerChanged — so that is where the ping has to happen. The route is
-    // outside the shell's builder: setState alone would leave the play icon
-    // stale until the player was reopened.
+    // outside the shell's builder, so the ping goes straight to _shellTick
+    // rather than through setState: a play/pause must repaint the route and the
+    // player-dependent regions (_playbackTick), not the scaffold, the drawer,
+    // the skin and the backdrop, none of which change with playback.
     final body = bodyOf('void _onPlayerChanged()');
-    expect(body.contains('setState('), isTrue,
+    expect(body.contains('_shellTick.value++'), isTrue,
         reason: 'the transport listener does not repaint, so the PLAYER ROUTE\'s '
             'play button will keep drawing the old icon. That is "the play/pause '
             'doesn\'t change the icon inside".');
+    expect(body.contains('_playbackTick.value++'), isTrue,
+        reason: 'the mini player and the tab content listen to _playbackTick; '
+            'without the ping a pause leaves the bar drawing a pause icon.');
+    expect(body.contains('setState('), isFalse,
+        reason: 'a whole-shell setState here rebuilds the scaffold, drawer, skin '
+            'and backdrop for a play/pause that changes none of them.');
   });
 
   test('every shell setState is what pings the route', () {

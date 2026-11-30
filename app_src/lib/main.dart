@@ -522,6 +522,12 @@ class _HomeShellState extends State<HomeShell>
 
   final _shellTick = ValueNotifier<int>(0);
 
+  /// Repaints the parts of the shell that read the player — the mini player and
+  /// the tab content. A play/pause ping must not rebuild the scaffold, the
+  /// drawer, the skin or the backdrop image: none of them change with playback,
+  /// and rebuilding them is what made a tap cost more than the tap itself.
+  final _playbackTick = ValueNotifier<int>(0);
+
   /// The update flow, shared by the bar and the Settings row: one check, one
   /// download, one sheet, so the two entry points cannot disagree.
   late final UpdateUi _updates = UpdateUi(
@@ -942,6 +948,22 @@ class _HomeShellState extends State<HomeShell>
   @visibleForTesting
   bool debugWantTicker = false;
 
+  /// How many times the shell frame and the tab content have been built, so a
+  /// test can prove a play/pause ping repaints the content without dragging the
+  /// frame along with it.
+  int _debugFrameBuilds = 0;
+  int _debugContentBuilds = 0;
+
+  @visibleForTesting
+  int get debugFrameBuilds => _debugFrameBuilds;
+
+  @visibleForTesting
+  int get debugContentBuilds => _debugContentBuilds;
+
+  /// Test hook: the exact body the player controller's listener runs.
+  @visibleForTesting
+  void debugPlayerPing() => _onPlayerChanged();
+
   @visibleForTesting
   void debugSyncTicker() => _syncProgressTicker();
 
@@ -1055,7 +1077,13 @@ class _HomeShellState extends State<HomeShell>
   /// drives the repaint.
   void _onPlayerChanged() {
     if (!mounted) return;
-    setState(() {});
+    // Scoped on purpose: the two player-dependent regions listen to
+    // [_playbackTick], and the pushed player/queue routes listen to
+    // [_shellTick] (which every `setState` bumps). This is the one ping that is
+    // not a shell rebuild — the scaffold, drawer, skin and backdrop do not
+    // change with playback, and rebuilding them per play/pause is pure cost.
+    _playbackTick.value++;
+    _shellTick.value++;
     _syncProgressTicker();
   }
 
@@ -1595,6 +1623,7 @@ class _HomeShellState extends State<HomeShell>
     _player.dispose();
 
     _shellTick.dispose();
+    _playbackTick.dispose();
 
     // ignore: discarded_futures
     WakelockPlus.disable();
@@ -3242,7 +3271,8 @@ class _HomeShellState extends State<HomeShell>
   }
 
   Widget _miniPlayerBar(Skin skin) => ListenableBuilder(
-        listenable: widget.state.queueChanges,
+        // The queue for what is playing, the tick for whether it still is.
+        listenable: Listenable.merge([widget.state.queueChanges, _playbackTick]),
         builder: (context, _) => MiniPlayerHost(
       skin: skin,
 
@@ -3383,6 +3413,7 @@ class _HomeShellState extends State<HomeShell>
   }
 
   Widget _tabContentArrival(Skin skin) {
+    _debugContentBuilds++;
     _builtTabs[_tab] = _tabContent(_tab, skin);
 
     return Stack(
@@ -3411,7 +3442,16 @@ class _HomeShellState extends State<HomeShell>
     );
   }
 
+  /// The tab content reads the player (a track's playing badge, the now-playing
+  /// row), so it has to follow play/pause — but only it, not the frame around it.
+  /// Wrapping here keeps `_shellFrame` off the playback path.
+  Widget _playerContent(Skin skin) => ValueListenableBuilder<int>(
+        valueListenable: _playbackTick,
+        builder: (context, _, __) => _tabContentArrival(skin),
+      );
+
   Widget _shellFrame(Skin skin) {
+    _debugFrameBuilds++;
     final chrome = widget.state.presentation.kit.chrome;
     // Edge-to-edge is the default on modern Android: without this the tab row
     // sits under the gesture pill on phones that use gestures.
@@ -3467,7 +3507,7 @@ class _HomeShellState extends State<HomeShell>
             ),
             Expanded(
               child: Stack(
-                children: [_tabBackdrop(skin), _tabContentArrival(skin)],
+                children: [_tabBackdrop(skin), _playerContent(skin)],
               ),
             ),
             Padding(
@@ -3480,7 +3520,7 @@ class _HomeShellState extends State<HomeShell>
           children: [
             Positioned.fill(
               child: Stack(
-                children: [_tabBackdrop(skin), _tabContentArrival(skin)],
+                children: [_tabBackdrop(skin), _playerContent(skin)],
               ),
             ),
             // The offer belongs in every layout, not only the docked frame.

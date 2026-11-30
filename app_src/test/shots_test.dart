@@ -346,6 +346,51 @@ void main() {
       );
     });
 
+    testWidgets('library artists rail $w', (tester) async {
+      final s = _state();
+      // Many artists, one per initial: the rail only exists when the
+      // list has more than one letter to jump between.
+      final many = [
+        for (var i = 0; i < 78; i++)
+          Track(
+            id: 'a$i',
+            title: 'Song $i',
+            artist: '${String.fromCharCode(65 + i % 26)}rtist $i',
+            album: 'Album',
+            duration: const Duration(seconds: 200),
+            file: 'a$i.m4a',
+            cover: '',
+            gainDb: 0,
+          ),
+      ];
+      _size(tester, size);
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: themeFor(s.uiSkin, layout: s.presentation),
+          home: Scaffold(
+            body: LibraryScreen(
+              view: LibraryScreenView(
+                tracks: many,
+                coverPathFor: (_) => null,
+                skin: s.skin,
+                onFindMusic: () {},
+                playlists: PlaylistList(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('ARTISTS'));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(Scaffold),
+        matchesGoldenFile(_shot('library_artists', size)),
+      );
+    });
+
     testWidgets('home first run $w', (tester) async {
       final s = _state();
       final many = [

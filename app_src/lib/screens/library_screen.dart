@@ -1138,7 +1138,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
     final artist = _openArtist;
     if (artist == null) return const [];
-    return view.tracks.where((t) => t.artist.trim() == artist).toList();
+    // [_byArtist] is already grouped by the trimmed artist name and keeps
+    // library order, so an open artist page asks its map instead of scanning
+    // every track again on each build while the list scrolls.
+    return _byArtist[artist] ?? const [];
   }
 
   Widget _playlistsView(Skin skin) {

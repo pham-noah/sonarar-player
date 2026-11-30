@@ -313,7 +313,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   /// Rows held for a bulk action. Non-empty means selection mode is on, which
   /// is what turns "six songs into a playlist" from six trips into one.
-  final Set<String> _picked = {};
+  ///
+  /// The track is held, not just its id: a row can be picked in an artist's
+  /// list or inside a playlist, where the library's own visible list has no
+  /// copy of it. Resolving picks through `_visible` silently emptied the bar
+  /// for those two lists, which is why this is a map.
+  final Map<String, Track> _picked = <String, Track>{};
 
   bool get _selecting => _picked.isNotEmpty;
 
@@ -328,7 +333,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   void _startPicking(Track t) {
     setState(() {
-      _picked.add(t.id);
+      _picked[t.id] = t;
       _cursor = null;
     });
     unawaited(HapticFeedback.selectionClick());
@@ -336,15 +341,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   void _togglePick(Track t) {
     setState(() {
-      if (!_picked.remove(t.id)) _picked.add(t.id);
+      if (_picked.remove(t.id) == null) _picked[t.id] = t;
       _cursor = null;
     });
   }
 
   void _clearPicks() => setState(_picked.clear);
 
-  List<Track> get _pickedTracks =>
-      [for (final t in _visible) if (_picked.contains(t.id)) t];
+  List<Track> get _pickedTracks => _picked.values.toList(growable: false);
 
   /// Whether search has anything to look through. Playlists are searchable
   /// objects in their own right.
@@ -450,7 +454,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 .toList(growable: false);
       // A picked row that the filter just hid cannot be acted on — the bar's
       // actions read the visible list — so it stops being picked.
-      _picked.retainWhere((id) => _visible.any((t) => t.id == id));
+      _picked.removeWhere((id, _) => !_visible.any((t) => t.id == id));
 
       if (_cursor != null) {
         _cursor = _visible.isEmpty
@@ -2141,7 +2145,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ? () => _togglePick(rows[i])
           : () => setState(() => _cursor = i),
       selected: _selecting
-          ? _picked.contains(rows[i].id)
+          ? _picked.containsKey(rows[i].id)
           : (_cursor == i && source == null),
       // Only offer selection when the bar it opens will have something to do.
       onPick: _canBulk ? () => _startPicking(rows[i]) : null,

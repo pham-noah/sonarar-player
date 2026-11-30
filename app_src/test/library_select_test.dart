@@ -147,4 +147,35 @@ void main() {
     expect(find.text('Title 4'), findsOneWidget,
         reason: 'closing the selection took the list with it');
   });
+
+  testWidgets('a selection made inside a playlist still has actions',
+      (tester) async {
+    final queued = <String>[];
+    final list = PlaylistList([
+      Playlist(id: 'pl_a', name: 'Drives', trackIds: const ['t0', 't1', 't2']),
+    ]);
+    await _pump(tester,
+        tracks: [_t(0), _t(1), _t(2)],
+        playlists: list,
+        onQueue: (t) {
+          queued.add(t.id);
+          return SwipeOutcome.queued;
+        });
+
+    await tester.tap(find.text('PLAYLISTS'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Drives'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Title 0'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Title 2'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 SELECTED'), findsOneWidget,
+        reason: 'the bar resolved picks against the library list, not this one');
+
+    await tester.tap(find.byIcon(Icons.playlist_add_rounded));
+    await tester.pumpAndSettle();
+    expect(queued, ['t0', 't2']);
+  });
 }

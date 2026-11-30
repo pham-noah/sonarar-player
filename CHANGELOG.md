@@ -2,6 +2,87 @@
 
 Release notes for versions before 0.3.0 live on the [GitHub releases page](../../releases).
 
+## 0.3.10 — 2026-11-30
+
+0.3.9 shipped the motion fix alone, on purpose. This is everything the tree has
+been carrying since 0.3.8: a library you can search, select and jump through, a
+Home that works on a phone that has never played anything, a download page where
+every row has one thing to do, and a play log that no longer re-reads itself.
+
+### Added
+
+- **Search finds what it was opened for.** Typing in the library now looks at
+  playlist names as well as songs, draws the matching playlists above the
+  matching tracks, and says `NO MATCHES` when neither has one. The search key
+  appears when the library has anything to search — playlists included — not
+  when it has enough songs.
+- **Long-press to pick several rows.** A bar above the list then queues them,
+  likes them, or adds them to a playlist in one go. A selection belongs to the
+  list it was made on: filtering a picked row away, changing the view, opening
+  or closing a playlist, or searching drops it. Search results cannot start one.
+- **An A–Z rail on the artists list**, showing only the letters the library
+  actually has, and only when there is more than one letter to jump between.
+  Tap or drag it.
+- **Home has a first screen.** With nothing played and more than a dozen tracks,
+  Home draws `START HERE` — a rail of covers and a `SHUFFLE EVERYTHING` button —
+  instead of the old silence. With no music at all it says `NO MUSIC YET` and
+  offers `ADD MUSIC`; the `PLAY WHAT FITS NOW` button no longer offers a mix of
+  nothing. The context tiles are pressable: `SET A PLACE` opens the places page.
+- **The download page says what each row is doing.** One control per row —
+  finished, queued, failed, blocked, no engine, or download — a queued job can be
+  cancelled, and a failed row keeps its reason and gains a retry. An empty search
+  says so instead of an empty list. Quiet, the page offers the library's own
+  artists as chips.
+
+### Fixed
+
+- **An imported playlist stopped at 100 tracks.** YouTube answers a GET of a
+  browse continuation with 405, so the reader never left the first page: a
+  141-video playlist imported 100. It pages through POST now, until the token
+  repeats, and reads only the playlist's own rows — not the recommended shelves
+  whose video ids look like tracks.
+- **The "set up downloads" banner came back after every update**, over an engine
+  that was still on the phone. `DownloadManager` asks the phone once per run
+  whether the engine is installed, and the banner waits for that answer.
+- **A track with no cover drew a blank panel**, which reads as an image that
+  failed to load. It draws one dimmed note on the skin's panel now, everywhere a
+  cover appears.
+- **Personalization could hide a place behind the edge**, and a saved look could
+  be deleted by one mis-tap on an 18 dp cross. The five place tiles wrap, a saved
+  look is deleted behind a question, and `RESET` only exists once something has
+  been moved.
+- The Home tab's preview is the page: reordering a section moves it in the
+  miniature, and a section that is off says `HIDDEN` and leaves the picture.
+- Every control on Personalization announces itself to a screen reader, and the
+  touch targets under 48 dp are 48 dp.
+
+### Performance
+
+Measured on the emulator with Flutter's own `FrameTiming`, two runs each side.
+
+- **A play re-read a 4 MB log up to four times.** At the 20k-event cap one read
+  cost 59–100 ms of UI thread; the play it had just written was read back for
+  the snapshot, the derived playlists and the rails, and a track change read it
+  again. The log is now appended in memory and the derived lists are built from
+  that. On 400 tracks and 8 play taps: build p95 7.43/6.48 → 3.24/3.25 ms,
+  build max 54.2/15.8 → 11.9/12.3 ms, boot restore 364 → 162/179 ms.
+- **A play/pause repainted the whole shell.** The handler rebuilt the scaffold,
+  the drawer, the skin, the backdrop and the tab content on every tick. Playback
+  now repaints exactly two regions — the content and the mini player: raster max
+  591/210 → 198/49 ms, raster mean 51.4/18.5 → 21.6/10.1 ms. The build number did
+  not move beyond the noise, and is not claimed.
+- Home built a track map once per playlist card per rebuild; it builds one per
+  library and reuses it (6.17 → 0.068 ms on 8,000 tracks, in a scratch test).
+  The quick-pick cards shuffle once instead of on every rebuild.
+
+### Verified
+
+- `flutter analyze --fatal-infos`: 0 issues. `flutter test`: 2,430 passed,
+  4 skipped, 0 failed.
+- Two goldens were re-baselined after looking at them, not before: the shell's
+  home and library tabs, and the library diff was shown to be chrome by cropping
+  it at native size.
+
 ## 0.3.9 — 2026-11-26
 
 0.3.8 went out before the last five moving things in the app were found. This

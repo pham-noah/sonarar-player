@@ -830,6 +830,13 @@ class _HomeShellState extends State<HomeShell>
     _loadCurrentTrack();
   }
 
+  /// Home's one action on a library nobody has played from yet.
+  void _shuffleEverything() {
+    if (!widget.state.shuffleAll()) return;
+    // ignore: discarded_futures
+    _loadCurrentTrack();
+  }
+
   void _openPlaylistPage(Playlist p) {
     _openPage(capsFor(context, p.name), (_) => _playlistPageBody(p));
   }
@@ -874,6 +881,18 @@ class _HomeShellState extends State<HomeShell>
           onDeletePlaylist: (_) {},
           headerScrollsAway: true,
         )));
+  }
+
+  /// Bulk add from a selection. One write per track: `addTrackToPlaylist` is
+  /// the only writer that exists, and a selection is a handful of rows.
+  void _addTracksToPlaylist(Playlist playlist, List<Track> tracks) {
+    var added = 0;
+    for (final t in tracks) {
+      if (widget.state.addTrackToPlaylist(playlist, t.id)) added++;
+    }
+    _toast(added == 0
+        ? l10nOf(context).shellAlreadyInPlaylistName(playlist.name)
+        : l10nOf(context).shellAddedCountToPlaylist(added, playlist.name));
   }
 
   List<Playlist> get _genreLists => [
@@ -2998,6 +3017,8 @@ class _HomeShellState extends State<HomeShell>
             : placeIconFor(_ctx.placeBook.byId(_ctx.currentPlaceId!)?.icon),
         hasFix: _ctx.currentPlaceId != null,
         contextEnabled: widget.state.contextEnabled,
+        onShuffleAll: _shuffleEverything,
+        onOpenPlaces: _openPlacesPage,
       ));
   /// The library tab, wired. `_tabContent` is the routing; this is the wiring.
   Widget _libraryTab(Skin skin) => LibraryScreen(view: LibraryScreenView(
@@ -3035,6 +3056,7 @@ class _HomeShellState extends State<HomeShell>
         onPlaylistOpened: (p) => _notePlaylistOpened(p.id),
 
         onAddSongsTo: _addSongsToPlaylist,
+        onAddTracksToPlaylist: _addTracksToPlaylist,
 
         searchRequest: _searchRequest,
         topRequest: _topRequest,

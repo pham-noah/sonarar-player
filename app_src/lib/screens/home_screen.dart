@@ -63,6 +63,8 @@ class HomeView {
     this.contextEnabled = true,
     this.headerArt,
     this.recent = const [],
+    this.onShuffleAll,
+    this.onOpenPlaces,
   });
 
 
@@ -75,6 +77,14 @@ class HomeView {
   /// music only ever appeared in Library — Home had no rail that could show a
   /// track with no play history and no playlist.
   final List<Track> recent;
+
+  /// Play the whole library shuffled. Shown on the one screen that has nothing
+  /// else to offer: a big library nobody has played from yet.
+  final VoidCallback? onShuffleAll;
+
+  /// Where the NOW row sends somebody who has not set a place. Without it the
+  /// row can only report the absence.
+  final VoidCallback? onOpenPlaces;
 
   final String? band;
 
@@ -170,19 +180,52 @@ class HomeScreen extends StatelessWidget {
         },
     ];
 
-    // Every rail above is earned from play history. A small library has no
-    // "new from library" rail either — that one starts above twelve songs — so
-    // a first install showed a greeting over an empty page. Below the floor the
-    // library is the only honest rail; above it the dump is not, and Home is
-    // already drawing its own.
+    // Every rail above is earned from play history. A first install has none of
+    // them, so Home was a greeting over an empty page — and the old guard made
+    // that worse the bigger the library was: below twelve songs the library was
+    // drawn as one rail, above twelve nothing was. The newest arrivals are the
+    // honest rail at that size, and one action: play the lot shuffled.
     final railsEnabled = view.home.visible.any((s) => s != HomeSection.now);
-    final fallback = sections.isEmpty &&
-            railsEnabled &&
-            view.allTracks.isNotEmpty &&
-            view.allTracks.length <= kNewFromLibraryFloor
+    final startPool = view.recent.isNotEmpty ? view.recent : view.allTracks;
+    final smallLibrary = view.allTracks.length <= kNewFromLibraryFloor;
+    final fallback = sections.isEmpty && railsEnabled && startPool.isNotEmpty
         ? <Widget>[
-            _bandText(context, l10nOf(context).homeAllMusic),
-            _coverRail(context, view.allTracks.take(kRailLength).toList()),
+            _bandText(
+              context,
+              smallLibrary
+                  ? l10nOf(context).homeAllMusic
+                  : l10nOf(context).homeStartHere,
+            ),
+            _coverRail(context, startPool.take(kRailLength).toList()),
+            if (view.onShuffleAll != null) ...[
+              const SizedBox(height: 12),
+              GestureDetector(
+                onTap: view.onShuffleAll,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: view.skin.accent),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.shuffle_rounded,
+                          color: view.skin.accent, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10nOf(context).homeShuffleEverything,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Type.capsFloor(context,
+                              color: view.skin.accent),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
           ]
         : const <Widget>[];
@@ -226,25 +269,42 @@ class HomeScreen extends StatelessWidget {
                 dim: view.band == null,
               ),
               const SizedBox(width: 8),
-              _stateTile(
-                context,
-                weatherIcon(view.weather) ?? Icons.help_outline_rounded,
-                weatherName(l10nOf(context), view.weather),
-                dim: view.weather == WeatherCondition.unknown,
-              ),
-              const SizedBox(width: 8),
-              _stateTile(
-                context,
-                view.hasFix
-                    ? (view.placeIcon ?? kDefaultPlaceIcon)
-                    : Icons.location_searching_rounded,
-                view.hasFix
-                    ? ((view.placeName == null || view.placeName!.trim().isEmpty)
-                        ? l10nOf(context).homeElsewhere
-                        : capsFor(context, view.placeName!))
-                    : l10nOf(context).homeNoFix,
-                dim: !view.hasFix || view.placeName == null || view.placeName!.trim().isEmpty,
-              ),
+              // With no place set there is no weather either, so the row used to
+              // spend two of its three tiles saying NO READING and NO FIX — two
+              // failure messages where the app should be asking for the one
+              // thing it needs.
+              if (!view.hasFix && view.onOpenPlaces != null)
+                _stateTile(
+                  context,
+                  Icons.add_location_alt_rounded,
+                  l10nOf(context).homeSetPlace,
+                  actionable: true,
+                  onTap: view.onOpenPlaces,
+                )
+              else ...[
+                _stateTile(
+                  context,
+                  weatherIcon(view.weather) ?? Icons.help_outline_rounded,
+                  weatherName(l10nOf(context), view.weather),
+                  dim: view.weather == WeatherCondition.unknown,
+                ),
+                const SizedBox(width: 8),
+                _stateTile(
+                  context,
+                  view.hasFix
+                      ? (view.placeIcon ?? kDefaultPlaceIcon)
+                      : Icons.location_searching_rounded,
+                  view.hasFix
+                      ? ((view.placeName == null ||
+                              view.placeName!.trim().isEmpty)
+                          ? l10nOf(context).homeElsewhere
+                          : capsFor(context, view.placeName!))
+                      : l10nOf(context).homeNoFix,
+                  dim: !view.hasFix ||
+                      view.placeName == null ||
+                      view.placeName!.trim().isEmpty,
+                ),
+              ],
             ],
           ),
 
@@ -750,21 +810,36 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _stateTile(BuildContext context, IconData icon, String label, {bool dim = false}) {
+  Widget _stateTile(
+    BuildContext context,
+    IconData icon,
+    String label, {
+    bool dim = false,
+    bool actionable = false,
+    VoidCallback? onTap,
+  }) {
     final pal = PresentationScope.of(context, fallback: view.skin).palette;
     // One state language: selected (or "read") is the accent *surface* with
     // `onAccent` on it, the same as `KitSegment`. This row used to say
     // "selected" with an outline and a tinted glyph while the segment beside it
     // said "selected" with a fill, and a 2px border for one state and 1px for
     // the other made the silhouette itself the signal.
-    final fill = dim ? pal.surface : pal.accent;
-    final ink = dim ? pal.textSecondary : pal.onAccent;
-    return Expanded(
-      child: Container(
+    //
+    // `actionable` is the third state and it is deliberately not a fill: an
+    // accent outline on the panel means "press me" — the same language as the
+    // shuffle button below — while a fill still means "this is what you are".
+    final fill = dim || actionable ? pal.surface : pal.accent;
+    final ink = actionable
+        ? pal.accent
+        : (dim ? pal.textSecondary : pal.onAccent);
+    final tile = Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
           color: fill,
-          border: Border.all(color: dim ? pal.border : pal.accent),
+          border: Border.all(
+              color: actionable
+                  ? pal.accent
+                  : (dim ? pal.border : pal.accent)),
         ),
         child: Column(
           children: [
@@ -780,7 +855,15 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
+    );
+    return Expanded(
+      child: onTap == null
+          ? tile
+          : GestureDetector(
+              onTap: onTap,
+              behavior: HitTestBehavior.opaque,
+              child: tile,
+            ),
     );
   }
 

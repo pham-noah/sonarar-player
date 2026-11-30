@@ -85,6 +85,9 @@
   "librarySeededNote": "Made by the app from what you listen to — pin it, but it cannot be renamed or deleted.",
   "libraryAddToQueue": "Add to queue",
   "libraryQueue": "QUEUE",
+  "librarySelected": "{count} SELECTED",
+  "@librarySelected": {"description": "Rows held for a bulk action. Uppercase band label on the selection bar.", "placeholders": {"count": {"type": "int"}}},
+  "libraryAddToPlaylist": "ADD TO PLAYLIST",
   "libraryRemove": "REMOVE",
   "libraryUnlike": "UNLIKE",
   "libraryLike": "LIKE",
@@ -1074,6 +1077,8 @@
     }
   },
   "shellAddedToPlaylistName": "Added to {name}",
+  "shellAddedCountToPlaylist": "{count} ADDED TO {name}",
+  "@shellAddedCountToPlaylist": {"placeholders": {"count": {"type": "int"}, "name": {"type": "String"}}},
   "@shellAddedToPlaylistName": {
     "placeholders": {
       "name": {
@@ -1592,6 +1597,11 @@
     "placeholders": {"count": {"type": "int"}}
   },
   "homeAllMusic": "ALL MUSIC",
+  "homeSetPlace": "SET A PLACE",
+  "@homeSetPlace": {"description": "Call on the NOW row that opens the places list when no place is set yet."},
+  "homeStartHere": "START HERE",
+  "@homeStartHere": {"description": "Rail on Home when a library too big for the small-library dump has no play history yet."},
+  "homeShuffleEverything": "SHUFFLE EVERYTHING",
   "@homeAllMusic": {"description": "Rail on Home that lists the library when no history-derived rail has anything to show."},
   "playerPlayAction": "Play",
   "playerPauseAction": "Pause",

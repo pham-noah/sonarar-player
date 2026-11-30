@@ -81,6 +81,7 @@ class LibraryScreenView {
     this.onPlay,
     this.onAddSongs,
     this.onAddSongsTo,
+    this.onAddTracksToPlaylist,
     this.playlists,
     this.visiblePlaylists,
     this.headerScrollsAway = false,
@@ -215,6 +216,11 @@ class LibraryScreenView {
   final VoidCallback? onAddSongs;
 
   final void Function(Playlist playlist)? onAddSongsTo;
+
+  /// Several tracks into one playlist, in one action. The row menu can only
+  /// add the row it was opened on, which is why bulk selection needed a door.
+  final void Function(Playlist playlist, List<Track> tracks)?
+      onAddTracksToPlaylist;
   final void Function(Playlist)? onDeletePlaylist;
 
   final void Function(Playlist, Track)? onRemoveFromPlaylist;
@@ -301,6 +307,48 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String? _openArtist;
   late List<Track> _visible = view.tracks;
 
+  /// The artists list has its own scroller: the A–Z rail jumps it to a letter,
+  /// and a jump is a scroll, not a filter.
+  final ScrollController _artistScroll = ScrollController();
+
+  /// Rows held for a bulk action. Non-empty means selection mode is on, which
+  /// is what turns "six songs into a playlist" from six trips into one.
+  final Set<String> _picked = {};
+
+  bool get _selecting => _picked.isNotEmpty;
+
+  /// Selection earns its place only when the bar above it has an action.
+  bool get _canBulk =>
+      view.onQueue != null ||
+      view.onLike != null ||
+      view.onAddTracksToPlaylist != null ||
+      view.onManage != null;
+
+  void _startPicking(Track t) {
+    setState(() {
+      _picked.add(t.id);
+      _cursor = null;
+    });
+    unawaited(HapticFeedback.selectionClick());
+  }
+
+  void _togglePick(Track t) {
+    setState(() {
+      if (!_picked.remove(t.id)) _picked.add(t.id);
+      _cursor = null;
+    });
+  }
+
+  void _clearPicks() => setState(_picked.clear);
+
+  List<Track> get _pickedTracks =>
+      [for (final t in _visible) if (_picked.contains(t.id)) t];
+
+  /// Whether search has anything to look through. Playlists are searchable
+  /// objects in their own right.
+  bool get _hasSearchableContent =>
+      view.tracks.isNotEmpty || (view.playlists?.length ?? 0) > 0;
+
   late Map<String, List<Track>> _byArtist = groupByArtist(view.tracks);
 
   /// Id to track, rebuilt with [_byArtist]: a playlist row asks for one cover
@@ -369,6 +417,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _searchController.dispose();
     _searchFocus.dispose();
     _listController.dispose();
+    _artistScroll.dispose();
     super.dispose();
   }
 
@@ -385,6 +434,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     setState(() {
       _searchOpen = false;
       _visible = view.tracks;
+      _picked.clear();
     });
   }
 
@@ -396,6 +446,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
           : view.tracks
                 .where((t) => t.matchesTerms(terms))
                 .toList(growable: false);
+      // A picked row that the filter just hid cannot be acted on — the bar's
+      // actions read the visible list — so it stops being picked.
+      _picked.retainWhere((id) => _visible.any((t) => t.id == id));
 
       if (_cursor != null) {
         _cursor = _visible.isEmpty
@@ -468,6 +521,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _openArtist = artist;
     _openPlaylist = null;
     _cursor = null;
+    _picked.clear();
   }
 
   void _selectView(LibraryView v) {
@@ -477,6 +531,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
       _openPlaylist = null;
       _openArtist = null;
       _cursor = null;
+      // The bar acts on the list it sits over. A new list is a new selection.
+      _picked.clear();
     });
   }
 
@@ -693,6 +749,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     setState(() {
       _openPlaylist = p;
       _cursor = null;
+      _picked.clear();
     });
     view.onPlaylistOpened?.call(p);
 
@@ -705,6 +762,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       _openPlaylist = null;
       _openArtist = null;
       _cursor = null;
+      _picked.clear();
     });
     view.onListOpenChanged?.call(false);
   }
@@ -774,7 +832,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
               : Icons.add_rounded,
           // Searching nothing is a dead end; the empty state carries the
           // action instead.
-          onSearch: view.tracks.isEmpty ? null : _openSearch,
+          // Search finds playlists too, so an empty track list is not an empty
+          // library — that guard hid the door on a phone holding twenty lists
+          // and no songs.
+          onSearch: (!_hasSearchableContent) ? null : _openSearch,
           onFindMusic: view.onFindMusic,
         ),
 
@@ -1406,8 +1467,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
 
     final withHeader = view.headerScrollsAway;
-    return ListView.builder(
-      padding: EdgeInsets.only(bottom: _clearance),
+    final letters = _letterSections(names);
+
+    final list = ListView.builder(
+      controller: _artistScroll,
+      padding: EdgeInsets.only(
+        bottom: _clearance,
+        right: letters.length > 1 ? 18 : 0,
+      ),
       itemCount: names.length + (withHeader ? 1 : 0),
       itemBuilder: (context, i) {
         if (withHeader && i == 0) return _head(skin);
@@ -1426,12 +1493,62 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onOpen: () => setState(() {
                 _openArtist = name;
                 _cursor = null;
+                _picked.clear();
               }),
             ),
           ),
         );
       },
     );
+
+    if (letters.length < 2) return list;
+    return Stack(
+      children: [
+        list,
+        Positioned(
+          top: 4,
+          bottom: 4,
+          right: 0,
+          child: _LetterRail(
+            skin: skin,
+            letters: letters,
+            onPick: (l) => _jumpToArtist(l, names, withHeader),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The letter an artist files under. Anything that is not Latin goes to one
+  /// section rather than twenty-six dead keys.
+  static String _letterOf(String name) {
+    final t = name.trim();
+    if (t.isEmpty) return '#';
+    final ch = String.fromCharCode(t.runes.first).toUpperCase();
+    return RegExp(r'^[A-Z]$').hasMatch(ch) ? ch : '#';
+  }
+
+  List<String> _letterSections(List<String> names) {
+    final out = <String>[];
+    for (final n in names) {
+      final l = _letterOf(n);
+      if (out.isEmpty || out.last != l) out.add(l);
+    }
+    return out;
+  }
+
+  /// Rows here are uniform, so the row's offset is `index / count` of the whole
+  /// scrollable height. No estimate tables, no keys on unbuilt rows.
+  void _jumpToArtist(String letter, List<String> names, bool withHeader) {
+    if (!_artistScroll.hasClients) return;
+    final rows = names.length + (withHeader ? 1 : 0);
+    if (rows == 0) return;
+    final idx = names.indexWhere((n) => _letterOf(n) == letter);
+    if (idx < 0) return;
+    final pos = _artistScroll.position;
+    final total = pos.maxScrollExtent + pos.viewportDimension;
+    final target = ((idx + (withHeader ? 1 : 0)) / rows) * total;
+    _artistScroll.jumpTo(target.clamp(0.0, pos.maxScrollExtent));
   }
 
   ImageProvider? _coverOfFirst(Playlist p) {
@@ -1700,7 +1817,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       );
     }
 
-    return CallbackShortcuts(
+    final body = CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
             _moveCursor(1),
@@ -1762,6 +1879,132 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
       ),
     );
+
+    if (!_selecting) return body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _selectionBar(skin),
+        Expanded(child: body),
+      ],
+    );
+  }
+
+  /// The bar that replaces nothing and covers nothing: it sits above the rows
+  /// it acts on, so the one you just picked is still visible.
+  Widget _selectionBar(Skin skin) {
+    final l10n = l10nOf(context);
+    final picked = _pickedTracks;
+    final canQueue = view.onQueue != null && picked.isNotEmpty;
+    final canLike = view.onLike != null && picked.isNotEmpty;
+    final canPlaylist =
+        view.onAddTracksToPlaylist != null && picked.isNotEmpty;
+
+    Widget action(IconData icon, String label, VoidCallback? onTap) => Semantics(
+          button: true,
+          label: label,
+          enabled: onTap != null,
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: SizedBox(
+              width: Space.tap,
+              height: Space.tap,
+              child: Icon(
+                icon,
+                size: 22,
+                color: onTap == null
+                    ? skin.onAccent.withValues(alpha: 0.4)
+                    : skin.onAccent,
+              ),
+            ),
+          ),
+        );
+
+    return Container(
+      color: skin.accent,
+      padding: const EdgeInsets.only(left: 4, right: 4),
+      child: Row(
+        children: [
+          action(Icons.close_rounded, l10n.libraryCancel, _clearPicks),
+          Expanded(
+            child: Text(
+              l10n.librarySelected(picked.length),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Type.caps(context, color: skin.onAccent),
+            ),
+          ),
+          if (canQueue)
+            action(Icons.playlist_add_rounded, l10n.libraryQueue, () {
+              final queue = view.onQueue!;
+              for (final t in picked) {
+                queue(t);
+              }
+              _clearPicks();
+            }),
+          if (canPlaylist)
+            action(Icons.playlist_add_check_rounded, l10n.libraryAddToPlaylist,
+                _pickPlaylistForPicked),
+          if (canLike)
+            action(Icons.favorite_border_rounded, l10n.libraryLike, () {
+              final like = view.onLike!;
+              for (final t in picked) {
+                like(t);
+              }
+              _clearPicks();
+            }),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickPlaylistForPicked() async {
+    final add = view.onAddTracksToPlaylist;
+    if (add == null) return;
+    final tracks = _pickedTracks;
+    if (tracks.isEmpty) return;
+
+    final targets = [
+      for (final p in view.playlists?.all ?? const <Playlist>[])
+        if (!isDerivedPlaylistId(p.id) && !isSeededPlaylistId(p.id)) p,
+    ];
+    if (targets.isEmpty) return;
+
+    final chosen = await showModalBottomSheet<Playlist>(
+      context: context,
+      backgroundColor: PresentationScope.uiSkin(context, view.skin).background,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding:
+                  const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  l10nOf(ctx).libraryAddToPlaylist,
+                  style: Type.caps(ctx, color: view.skin.accentInk),
+                ),
+              ),
+            ),
+            for (final p in targets)
+              ListTile(
+                title: Text(
+                  capsFor(ctx, p.name),
+                  style: TextStyle(color: view.skin.textPrimary),
+                ),
+                onTap: () => Navigator.of(ctx).pop(p),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null) return;
+    add(chosen, tracks);
+    _clearPicks();
   }
 
   Widget _rowAt(
@@ -1809,8 +2052,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
             },
       inPlaylist: inPlaylist != null,
 
-      onSelect: () => setState(() => _cursor = i),
-      selected: _cursor == i && source == null,
+      onSelect: _selecting
+          ? () => _togglePick(rows[i])
+          : () => setState(() => _cursor = i),
+      selected: _selecting
+          ? _picked.contains(rows[i].id)
+          : (_cursor == i && source == null),
+      // Only offer selection when the bar it opens will have something to do.
+      onPick: _canBulk ? () => _startPicking(rows[i]) : null,
+      picking: _selecting,
       index: i,
 
       ranked: view.rankedList,
@@ -1917,6 +2167,8 @@ class _TrackRow extends StatefulWidget {
     this.selected = false,
     this.onCoverTap,
     this.inPlaylist = false,
+    this.onPick,
+    this.picking = false,
   });
 
   final Track track;
@@ -1948,6 +2200,13 @@ class _TrackRow extends StatefulWidget {
   final bool inPlaylist;
 
   final VoidCallback? onCoverTap;
+
+  /// Long-press: start selecting this row. Selection is how six songs get into
+  /// a queue without six trips through a per-row sheet.
+  final VoidCallback? onPick;
+
+  /// Selection is live: rows show a box instead of a rank, and a tap toggles.
+  final bool picking;
 
   @override
   State<_TrackRow> createState() => _TrackRowState();
@@ -1981,6 +2240,8 @@ class _TrackRowState extends State<_TrackRow> {
   String get dragLabel => widget.dragLabel;
   bool get inPlaylist => widget.inPlaylist;
   void Function(Track)? get onLike => widget.onLike;
+  VoidCallback? get onPick => widget.onPick;
+  bool get picking => widget.picking;
 
   @override
   Widget build(BuildContext context) {
@@ -2029,12 +2290,12 @@ class _TrackRowState extends State<_TrackRow> {
           child: GestureDetector(
             onTap: onSelect,
 
-            onLongPress: onManage == null ? null : () => onManage!(track),
+            onLongPress: onPick ?? (onManage == null ? null : () => onManage!(track)),
 
             behavior: HitTestBehavior.opaque,
 
             onHorizontalDragUpdate:
-                (widget.onQueue == null && widget.onLike == null)
+                (widget.onQueue == null && widget.onLike == null) || picking
                 ? null
                 : (d) {
                     final wasArmed = _pending != null;
@@ -2078,12 +2339,15 @@ class _TrackRowState extends State<_TrackRow> {
                     children: [
                       Row(
                         children: [
-                          BigNumeral(
-                            skin: skin,
-                            value: widget.index + 1,
-                            dim: !widget.ranked,
-                            width: 28,
-                          ),
+                          if (picking)
+                            _PickBox(skin: skin, on: selected, width: 28)
+                          else
+                            BigNumeral(
+                              skin: skin,
+                              value: widget.index + 1,
+                              dim: !widget.ranked,
+                              width: 28,
+                            ),
                           const SizedBox(width: 8),
                           _cover(),
                           const SizedBox(width: 12),
@@ -2280,4 +2544,113 @@ class _TrackRowState extends State<_TrackRow> {
   );
 
   static String _fmt(Duration d) => mmss(d);
+}
+
+
+/// The rank slot, wearing a check box while a selection is live. Same slot,
+/// same width, so nothing on the row shifts when selection starts.
+class _PickBox extends StatelessWidget {
+  const _PickBox({required this.skin, required this.on, required this.width});
+
+  final Skin skin;
+  final bool on;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: on ? skin.accent : Colors.transparent,
+            border: Border.all(
+              color: on
+                  ? skin.accent
+                  : skin.accentInk.withValues(alpha: on ? 1 : 0.55),
+              width: 1.5,
+            ),
+          ),
+          child: on
+              ? Icon(Icons.check_rounded, size: 13, color: skin.onAccent)
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+
+/// A–Z on the artists list. Letters that exist, not twenty-six that mostly do
+/// not; a drag up or down the rail runs through them the way a thumb expects.
+class _LetterRail extends StatefulWidget {
+  const _LetterRail({
+    required this.skin,
+    required this.letters,
+    required this.onPick,
+  });
+
+  final Skin skin;
+  final List<String> letters;
+  final void Function(String letter) onPick;
+
+  @override
+  State<_LetterRail> createState() => _LetterRailState();
+}
+
+class _LetterRailState extends State<_LetterRail> {
+  String? _active;
+
+  void _pickAt(double dy, double height) {
+    final n = widget.letters.length;
+    if (n == 0 || height <= 0) return;
+    final i = ((dy / height) * n).floor().clamp(0, n - 1);
+    final letter = widget.letters[i];
+    if (letter == _active) return;
+    setState(() => _active = letter);
+    widget.onPick(letter);
+  }
+
+  void _rest() {
+    if (_active == null) return;
+    setState(() => _active = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (d) => _pickAt(d.localPosition.dy, box.maxHeight),
+        onTapUp: (_) => _rest(),
+        onTapCancel: _rest,
+        onVerticalDragStart: (d) => _pickAt(d.localPosition.dy, box.maxHeight),
+        onVerticalDragUpdate: (d) => _pickAt(d.localPosition.dy, box.maxHeight),
+        onVerticalDragEnd: (_) => _rest(),
+        child: Container(
+          width: 18,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (final l in widget.letters)
+                Text(
+                  l,
+                  textAlign: TextAlign.center,
+                  style: Type.capsFloor(
+                    context,
+                    color: l == _active
+                        ? widget.skin.accent
+                        : widget.skin.textSecondary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

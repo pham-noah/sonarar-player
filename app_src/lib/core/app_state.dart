@@ -442,6 +442,25 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// The whole library, shuffled.
+  ///
+  /// A phone with a few thousand songs and nothing played yet has exactly one
+  /// honest action, and it is not "browse": start somewhere. Home offers it as a
+  /// button once the library is too big for the small-library dump.
+  bool shuffleAll() {
+    final tracks = _library;
+    if (tracks.isEmpty) return false;
+
+    _probeQueue('shuffleAll', tracks.length);
+    _queue = PlayQueue(source: tracks, shuffle: true);
+
+    _source = QueueSource.fixed;
+    _playingFrom = null;
+    _ended = false;
+    notifyListeners();
+    return true;
+  }
+
   bool playDynamic() {
     final mix = dynamicMix();
     if (mix == null) return false;

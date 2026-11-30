@@ -75,6 +75,7 @@
   "libraryQueue": "HÀNG ĐỢI",
   "librarySelected": "ĐÃ CHỌN {count}",
   "libraryAddToPlaylist": "THÊM VÀO DANH SÁCH PHÁT",
+  "libraryNoMatches": "KHÔNG CÓ KẾT QUẢ",
   "libraryRemove": "XOÁ KHỎI",
   "libraryUnlike": "BỎ THÍCH",
   "libraryLike": "THÍCH",

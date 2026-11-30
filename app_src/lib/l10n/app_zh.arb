@@ -75,6 +75,7 @@
   "libraryQueue": "队列",
   "librarySelected": "已选 {count}",
   "libraryAddToPlaylist": "添加到播放列表",
+  "libraryNoMatches": "没有匹配项",
   "libraryRemove": "移除",
   "libraryUnlike": "取消喜欢",
   "libraryLike": "喜欢",

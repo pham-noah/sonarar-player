@@ -317,12 +317,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   bool get _selecting => _picked.isNotEmpty;
 
-  /// Selection earns its place only when the bar above it has an action.
+  /// Selection earns its place only when the bar above it has an action —
+  /// and the bar lives on the library list, not on search results.
   bool get _canBulk =>
-      view.onQueue != null ||
+      !_searchOnly &&
+      (view.onQueue != null ||
       view.onLike != null ||
       view.onAddTracksToPlaylist != null ||
-      view.onManage != null;
+      view.onManage != null);
 
   void _startPicking(Track t) {
     setState(() {
@@ -1103,8 +1105,91 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  /// Playlists whose name carries every word of the query.
+  ///
+  /// The search key is offered as soon as either half of the library has
+  /// content, so a playlist has to be findable too — otherwise the one user
+  /// who has lists and no audio is sent into a list of nothing.
+  List<Playlist> _playlistHits() {
+    final all = view.playlists?.all ?? const <Playlist>[];
+    final terms = Track.searchTerms(_filter);
+    if (terms.isEmpty) {
+      // Nothing typed yet: a playlists-only library still gets its lists,
+      // which is what the key was opened for.
+      return view.tracks.isEmpty ? all.take(8).toList() : const <Playlist>[];
+    }
+    final out = <Playlist>[];
+    for (final p in all) {
+      final name = foldForLibrarySearch(p.name);
+      if (terms.every(name.contains)) out.add(p);
+      if (out.length == 8) break;
+    }
+    return out;
+  }
+
+  Widget _searchBody(Skin skin) {
+    final hits = _playlistHits();
+    final rows = _visible;
+
+    if (hits.isEmpty) {
+      if (view.tracks.isNotEmpty) return _list(skin);
+      return _noMatches(skin);
+    }
+
+    // Lead-in rows break the fixed row extent, so the extent is spent only
+    // where there is no lead: search results are the exception, not the list.
+    final band = hits.length;
+    return Focus(
+      autofocus: true,
+      child: ListView.builder(
+        controller: _listController,
+        padding: EdgeInsets.only(bottom: _clearance),
+        itemCount: 1 + band + rows.length,
+        itemBuilder: (context, i) {
+          if (i == 0) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: SectionBand(
+                skin: skin,
+                label: l10nOf(context).libraryPlaylists,
+              ),
+            );
+          }
+          if (i <= band) {
+            final p = hits[i - 1];
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: PlaylistRow(
+                skin: skin,
+                playlist: p,
+                cover: _coverOfFirst(p),
+                pinned: view.pinnedPlaylistIds.contains(p.id),
+                onOpen: () {
+                  _closeSearch();
+                  _openList(p);
+                },
+              ),
+            );
+          }
+          return _rowAt(i - 1 - band, rows, skin);
+        },
+      ),
+    );
+  }
+
+  Widget _noMatches(Skin skin) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(Space.xl),
+          child: Text(
+            l10nOf(context).libraryNoMatches,
+            textAlign: TextAlign.center,
+            style: Type.bodyBase(context, color: skin.textSecondary),
+          ),
+        ),
+      );
+
   Widget _body(Skin skin) {
-    if (_searchOnly) return _list(skin);
+    if (_searchOnly) return _searchBody(skin);
     // With no tracks and no playlists there is nothing to browse: the one
     // screen worth drawing is the empty state, which carries the folder button.
     // A playlist the user built outlives the library, so it still browses.

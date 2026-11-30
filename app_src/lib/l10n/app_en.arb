@@ -88,6 +88,8 @@
   "librarySelected": "{count} SELECTED",
   "@librarySelected": {"description": "Rows held for a bulk action. Uppercase band label on the selection bar.", "placeholders": {"count": {"type": "int"}}},
   "libraryAddToPlaylist": "ADD TO PLAYLIST",
+  "libraryNoMatches": "NO MATCHES",
+  "@libraryNoMatches": {"description": "Shown when a library search matches neither a playlist nor a song."},
   "libraryRemove": "REMOVE",
   "libraryUnlike": "UNLIKE",
   "libraryLike": "LIKE",

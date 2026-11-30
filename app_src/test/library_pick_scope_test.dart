@@ -88,4 +88,16 @@ void main() {
     expect(find.text('1 SELECTED'), findsNothing,
         reason: 'the selection outlived the list it was made on');
   });
+
+  testWidgets('search results cannot start a selection', (tester) async {
+    await _pump(tester, [for (var i = 0; i < 6; i++) _t(i, 'Title $i')]);
+
+    await tester.tap(find.byIcon(Icons.search_rounded));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Title 2'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('SELECTED'), findsNothing,
+        reason: 'the search list started a selection it has no bar for');
+  });
 }

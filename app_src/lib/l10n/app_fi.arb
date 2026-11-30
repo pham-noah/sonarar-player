@@ -75,6 +75,7 @@
   "libraryQueue": "JONO",
   "librarySelected": "{count} VALITTU",
   "libraryAddToPlaylist": "LISÄÄ SOITTOLISTAAN",
+  "libraryNoMatches": "EI TULOKSIA",
   "libraryRemove": "POISTA",
   "libraryUnlike": "POISTA TYYKKÄYS",
   "libraryLike": "TYYKKÄÄ",

@@ -75,6 +75,7 @@
   "libraryQueue": "キュー",
   "librarySelected": "{count}件選択",
   "libraryAddToPlaylist": "プレイリストに追加",
+  "libraryNoMatches": "該当なし",
   "libraryRemove": "削除",
   "libraryUnlike": "お気に入りから外す",
   "libraryLike": "お気に入り",

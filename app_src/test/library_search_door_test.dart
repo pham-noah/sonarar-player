@@ -87,4 +87,76 @@ void main() {
 
     expect(find.byIcon(Icons.search_rounded), findsOneWidget);
   });
+  testWidgets('a playlist is findable by name', (tester) async {
+    await _pump(
+      tester,
+      tracks: const [],
+      playlists: PlaylistList([
+        Playlist(id: 'pl_a', name: 'Long drives'),
+        Playlist(id: 'pl_b', name: 'Kitchen'),
+      ]),
+    );
+
+    await tester.tap(find.byIcon(Icons.search_rounded));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'driv');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Long drives'), findsOneWidget,
+        reason: 'search matched a playlist name and drew nothing');
+    expect(find.text('Kitchen'), findsNothing);
+  });
+
+  testWidgets('a playlist hit opens the playlist', (tester) async {
+    await _pump(
+      tester,
+      tracks: [
+        Track(
+          id: 't0',
+          title: 'Song',
+          artist: 'Artist',
+          album: 'A',
+          duration: const Duration(seconds: 90),
+          file: 't0.m4a',
+          cover: '',
+          gainDb: 0,
+        ),
+      ],
+      playlists: PlaylistList([
+        Playlist(id: 'pl_a', name: 'Long drives', trackIds: const ['t0']),
+      ]),
+    );
+
+    await tester.tap(find.byIcon(Icons.search_rounded));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'long');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Long drives'));
+    await tester.pumpAndSettle();
+
+    // Search closes and the list opens: the search field is gone and the
+    // playlist's own header is up.
+    expect(find.byType(TextField), findsNothing,
+        reason: 'opening a hit left the search box on top of the list');
+    expect(find.text('Long drives'), findsOneWidget);
+  });
+
+  testWidgets('nothing matched says so', (tester) async {
+    await _pump(
+      tester,
+      tracks: const [],
+      playlists: PlaylistList([
+        Playlist(id: 'pl_a', name: 'Long drives'),
+      ]),
+    );
+
+    await tester.tap(find.byIcon(Icons.search_rounded));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+
+    expect(find.text('NO MATCHES'), findsOneWidget,
+        reason: 'an empty result drew the empty-library state instead');
+  });
 }

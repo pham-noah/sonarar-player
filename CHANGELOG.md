@@ -2,6 +2,43 @@
 
 Release notes for versions before 0.3.0 live on the [GitHub releases page](../../releases).
 
+## 0.3.11 — 2026-12-02
+
+0.3.10's new surfaces promised four things they did not keep, and one of them was
+silent: a playlist add that reported success and then un-happened at the next
+launch. This is those, plus the touch targets the first-run screen never had a
+floor for.
+
+### Fixed
+
+- **Adding several songs to a playlist now survives the app.** The bar said
+  `3 ADDED TO DRIVING` and nothing was written: every other playlist change in
+  the shell saves `playlists.json`, that one did not, so the playlist forgot them
+  the moment the app closed. The single-track `ADD TO` page had the same hole and
+  is fixed with it.
+- **The A–Z rail files what the sort files.** The list sorts folded — `Ástor`
+  under A, `Björk` under B — while the rail read the raw first letter, so one
+  accented name grew a `#` section between A and B that jumped to itself. The rail
+  now folds through the same table, and a test pins both names.
+- **`ADD TO PLAYLIST` no longer opens an empty sheet.** The action appeared
+  whenever there was a handler; with no playlists of your own it opened a sheet
+  with nothing in it. It now needs somewhere to add, and the sheet scrolls — eight
+  playlists used to overflow past the top of the screen.
+- **The buttons on Home are buttons.** `SHUFFLE EVERYTHING` was 44pt tall and
+  `ADD MUSIC` 33pt — the first thing a new install touches — and neither the
+  invite nor the context tile announced itself to a screen reader. Both are 48
+  now, and both say what they are.
+- **The rail can be used without dragging.** Each letter is a button as well as a
+  drag target, and the hit mapping accounts for the strip's own inset, so the top
+  letter is the top letter.
+
+### Verified
+
+- `flutter analyze --no-pub`: 0 issues. The suite: 2,434 passed, 4 skipped, and one
+  failure — `shell_home.png`, re-baselined in the same commit because the first-run
+  card's button grew; its pixel diff is 6,182 px inside that card and nowhere else.
+  New cases: a marked name files under its letter, and bulk add writes the file.
+
 ## 0.3.10 — 2026-11-30
 
 0.3.9 shipped the motion fix alone, on purpose. This is everything the tree has

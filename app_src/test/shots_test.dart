@@ -391,6 +391,59 @@ void main() {
       );
     });
 
+    testWidgets('library selection bar $w', (tester) async {
+      final s = _state();
+      // The bar is the one library surface with nothing here to photograph:
+      // it exists only while a selection does, so no other case can show it.
+      final rows = [
+        for (var i = 0; i < 30; i++)
+          Track(
+            id: 'p$i',
+            title: 'Track $i',
+            artist: 'Artist ${i % 5}',
+            album: 'Album',
+            duration: const Duration(seconds: 200),
+            file: 'p$i.m4a',
+            cover: '',
+            gainDb: 0,
+          ),
+      ];
+      _size(tester, size);
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: themeFor(s.uiSkin, layout: s.presentation),
+          home: Scaffold(
+            body: LibraryScreen(
+              view: LibraryScreenView(
+                tracks: rows,
+                coverPathFor: (_) => null,
+                skin: s.skin,
+                onFindMusic: () {},
+                onPlay: (_) {},
+                onQueue: (_) => SwipeOutcome.queued,
+                onLike: (_) => SwipeOutcome.liked,
+                onAddTracksToPlaylist: (_, __) {},
+                playlists: s.playlists,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('SONGS'));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Track 2'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Track 5'));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(Scaffold),
+        matchesGoldenFile(_shot('library_selection', size)),
+      );
+    });
+
     testWidgets('home first run $w', (tester) async {
       final s = _state();
       final many = [

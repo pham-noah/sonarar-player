@@ -322,14 +322,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   bool get _selecting => _picked.isNotEmpty;
 
+  /// Playlists a selection can go into. Derived and seeded lists are not user
+  /// targets, so a library without one leaves the action off the bar instead of
+  /// drawing a press that opens nothing.
+  List<Playlist> get _pickTargets => [
+        for (final p in view.playlists?.all ?? const <Playlist>[])
+          if (!isDerivedPlaylistId(p.id) && !isSeededPlaylistId(p.id)) p,
+      ];
+
+  bool get _canAddPicks => view.onAddTracksToPlaylist != null;
+
   /// Selection earns its place only when the bar above it has an action —
-  /// and the bar lives on the library list, not on search results.
+  /// and the bar lives on the library list, not on search results. `onManage`
+  /// is not one of them: the bar has no manage button, so a view that wired
+  /// only that would open a bar holding a count and a close button.
   bool get _canBulk =>
       !_searchOnly &&
       (view.onQueue != null ||
       view.onLike != null ||
-      view.onAddTracksToPlaylist != null ||
-      view.onManage != null);
+      _canAddPicks);
 
   void _startPicking(Track t) {
     setState(() {
@@ -1608,12 +1619,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  /// The letter an artist files under. Anything that is not Latin goes to one
-  /// section rather than twenty-six dead keys.
+  /// The letter an artist files under, read the way the list is sorted.
+  ///
+  /// The rail has to speak `compareFolded`'s language. Names sort folded —
+  /// "Ástor Piazzolla" sits between ABBA and Blur — but the letter was read
+  /// raw, so one accented artist grew a '#' between A and B that the rail
+  /// offered as its own section and jumped to a single row. Anything that is
+  /// still not Latin goes to one section rather than twenty-six dead keys.
   static String _letterOf(String name) {
-    final t = name.trim();
-    if (t.isEmpty) return '#';
-    final ch = String.fromCharCode(t.runes.first).toUpperCase();
+    final folded = foldForLibrarySearch(name.trim());
+    if (folded.isEmpty) return '#';
+    final ch = String.fromCharCode(folded.runes.first).toUpperCase();
     return RegExp(r'^[A-Z]$').hasMatch(ch) ? ch : '#';
   }
 
@@ -1986,8 +2002,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final picked = _pickedTracks;
     final canQueue = view.onQueue != null && picked.isNotEmpty;
     final canLike = view.onLike != null && picked.isNotEmpty;
-    final canPlaylist =
-        view.onAddTracksToPlaylist != null && picked.isNotEmpty;
+    final canPlaylist = _canAddPicks &&
+        _pickTargets.isNotEmpty &&
+        picked.isNotEmpty;
 
     Widget action(IconData icon, String label, VoidCallback? onTap) => Semantics(
           button: true,
@@ -2055,15 +2072,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final tracks = _pickedTracks;
     if (tracks.isEmpty) return;
 
-    final targets = [
-      for (final p in view.playlists?.all ?? const <Playlist>[])
-        if (!isDerivedPlaylistId(p.id) && !isSeededPlaylistId(p.id)) p,
-    ];
+    final targets = _pickTargets;
     if (targets.isEmpty) return;
 
     final chosen = await showModalBottomSheet<Playlist>(
       context: context,
       backgroundColor: PresentationScope.uiSkin(context, view.skin).background,
+      // Playlists are unbounded and a sheet that hugs its content is the wrong
+      // shape for a list: eight of them ran off the top of the screen and the
+      // rest were unreachable. A minimum-size column still hugs a short list;
+      // `Flexible` gives the long one somewhere to scroll.
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2079,14 +2098,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ),
             ),
-            for (final p in targets)
-              ListTile(
-                title: Text(
-                  capsFor(ctx, p.name),
-                  style: TextStyle(color: view.skin.textPrimary),
-                ),
-                onTap: () => Navigator.of(ctx).pop(p),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final p in targets)
+                    ListTile(
+                      title: Text(
+                        capsFor(ctx, p.name),
+                        style: TextStyle(color: view.skin.textPrimary),
+                      ),
+                      onTap: () => Navigator.of(ctx).pop(p),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       ),
@@ -2693,10 +2719,16 @@ class _LetterRail extends StatefulWidget {
 class _LetterRailState extends State<_LetterRail> {
   String? _active;
 
+  /// The rail's vertical padding, subtracted before the letters are counted:
+  /// the column starts six pixels in, so a raw fraction of the box height sent
+  /// the top of the strip to the second letter and the bottom to nothing.
+  static const double _inset = 6;
+
   void _pickAt(double dy, double height) {
     final n = widget.letters.length;
-    if (n == 0 || height <= 0) return;
-    final i = ((dy / height) * n).floor().clamp(0, n - 1);
+    final span = height - 2 * _inset;
+    if (n == 0 || span <= 0) return;
+    final i = (((dy - _inset) / span) * n).floor().clamp(0, n - 1);
     final letter = widget.letters[i];
     if (letter == _active) return;
     setState(() => _active = letter);
@@ -2721,19 +2753,27 @@ class _LetterRailState extends State<_LetterRail> {
         onVerticalDragEnd: (_) => _rest(),
         child: Container(
           width: 18,
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: _inset),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
+              // The strip is dragged, which a screen reader cannot do. Each
+              // letter is also a button, so the same jump is one double-tap.
               for (final l in widget.letters)
-                Text(
-                  l,
-                  textAlign: TextAlign.center,
-                  style: Type.capsFloor(
-                    context,
-                    color: l == _active
-                        ? widget.skin.accent
-                        : widget.skin.textSecondary,
+                Semantics(
+                  button: true,
+                  label: l,
+                  onTap: () => widget.onPick(l),
+                  excludeSemantics: true,
+                  child: Text(
+                    l,
+                    textAlign: TextAlign.center,
+                    style: Type.capsFloor(
+                      context,
+                      color: l == _active
+                          ? widget.skin.accent
+                          : widget.skin.textSecondary,
+                    ),
                   ),
                 ),
             ],

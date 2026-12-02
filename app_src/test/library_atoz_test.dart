@@ -76,6 +76,19 @@ void main() {
         reason: 'the jump landed short of the section it named');
   });
 
+  testWidgets('a marked name files under its letter, not under #',
+      (tester) async {
+    // The list sorts folded: "Ástor" reads as "astor" and lands between Ayo
+    // and Beta. The rail read the letter raw and gave it a section of its own.
+    await _pumpArtists(tester, _library(['Ayo', 'Ástor Piazzolla', 'Beta']));
+
+    expect(find.text('A'), findsOneWidget);
+    expect(find.text('B'), findsOneWidget);
+    expect(find.text('#'), findsNothing,
+        reason: 'the sort folded the accent and the rail did not, so one '
+            'artist became a section that jumped to itself');
+  });
+
   testWidgets('one letter is not a rail', (tester) async {
     await _pumpArtists(
       tester,

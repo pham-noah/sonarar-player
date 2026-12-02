@@ -131,6 +131,24 @@ void main() {
     expect(added?.map((t) => t.id), ['t3', 't6']);
   });
 
+  testWidgets('with no playlist to add to, the bar does not offer one',
+      (tester) async {
+    await _pump(
+      tester,
+      tracks: [for (var i = 0; i < 8; i++) _t(i)],
+      onQueue: (_) => SwipeOutcome.queued,
+      onAddTracksToPlaylist: (_, __) {},
+      playlists: PlaylistList(),
+    );
+
+    await tester.longPress(find.text('Title 2'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 SELECTED'), findsOneWidget);
+    expect(find.byIcon(Icons.playlist_add_check_rounded), findsNothing,
+        reason: 'the action opened an empty sheet — a press that does nothing');
+  });
+
   testWidgets('closing the bar keeps the rows', (tester) async {
     await _pump(
       tester,

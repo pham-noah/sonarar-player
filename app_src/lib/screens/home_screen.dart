@@ -205,10 +205,14 @@ class HomeScreen extends StatelessWidget {
             if (view.onShuffleAll != null) ...[
               const SizedBox(height: 12),
               GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: view.onShuffleAll,
                 child: Container(
+                  // 14 above the glyph and 14 below is the 48 the rest of the
+                  // app presses. At 12 this was a 44px target on the only
+                  // button a first-run Home offers.
                   padding:
-                      const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                      const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
                   decoration: BoxDecoration(
                     border: Border.all(color: view.skin.accent),
                   ),
@@ -783,15 +787,26 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           if (act != null)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            Semantics(
+              button: true,
+              label: l10n.homeAddMusic,
               onTap: act,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                color: skin.accent,
-                child: Text(
-                  l10n.homeAddMusic,
-                  style: Type.caps(context, color: skin.onAccent),
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: act,
+                child: Container(
+                  // The first button a new install meets was 33px tall, sized
+                  // by its 11px caps label; it is a button, so it is 48.
+                  constraints: const BoxConstraints(minHeight: Space.tap),
+                  alignment: Alignment.center,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  color: skin.accent,
+                  child: Text(
+                    l10n.homeAddMusic,
+                    style: Type.caps(context, color: skin.onAccent),
+                  ),
                 ),
               ),
             ),
@@ -915,10 +930,16 @@ class HomeScreen extends StatelessWidget {
     return Expanded(
       child: onTap == null
           ? tile
-          : GestureDetector(
+          : Semantics(
+              button: true,
+              label: label,
               onTap: onTap,
-              behavior: HitTestBehavior.opaque,
-              child: tile,
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: onTap,
+                behavior: HitTestBehavior.opaque,
+                child: tile,
+              ),
             ),
     );
   }

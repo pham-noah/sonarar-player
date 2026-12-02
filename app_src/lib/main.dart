@@ -871,7 +871,7 @@ class _HomeShellState extends State<HomeShell>
           coverPathFor: _repo.coverPathFor,
           onPlay: (t) {
             final added = widget.state.addTrackToPlaylist(playlist, t.id);
-
+            if (added) unawaited(_persistPlaylists());
             _toast(added
                 ? l10nOf(context).shellAddedToPlaylistName(playlist.name)
                 : l10nOf(context).shellAlreadyInPlaylistName(playlist.name));
@@ -883,13 +883,16 @@ class _HomeShellState extends State<HomeShell>
         )));
   }
 
-  /// Bulk add from a selection. One write per track: `addTrackToPlaylist` is
-  /// the only writer that exists, and a selection is a handful of rows.
+  /// Bulk add from a selection. One call per track because `addTrackToPlaylist`
+  /// is the only writer there is — and one write to disk at the end, because
+  /// that call only moves the list in memory: skip it and the bar's confirmation
+  /// survives until the next launch, which corrects it.
   void _addTracksToPlaylist(Playlist playlist, List<Track> tracks) {
     var added = 0;
     for (final t in tracks) {
       if (widget.state.addTrackToPlaylist(playlist, t.id)) added++;
     }
+    if (added > 0) unawaited(_persistPlaylists());
     _toast(added == 0
         ? l10nOf(context).shellAlreadyInPlaylistName(playlist.name)
         : l10nOf(context).shellAddedCountToPlaylist(added, playlist.name));

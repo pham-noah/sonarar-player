@@ -1,3 +1,6 @@
+> **Discontinued.** No further releases or fixes — Sonarar stops here.
+> If you want to keep working on it, fork it.
+
 # Sonarar
 
 **A local-first music player for Android.** It plays files you already own, works without a network,
